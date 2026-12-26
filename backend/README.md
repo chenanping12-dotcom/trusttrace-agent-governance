@@ -1,0 +1,11 @@
+# TrustTrace backend MVP
+
+Requires Java 21. The secure default requires an HS256 Bearer JWT and a configured `TRUSTTRACE_SECURITY_JWT_SECRET` of at least 32 UTF-8 bytes. Tokens must carry a UUID `tenant_id`, a `sub`, and role or scope claims. PostgreSQL can be selected with `DB_URL`, `DB_USER`, and `DB_PASSWORD`.
+
+For local demo only, run `mvn spring-boot:run -Dspring-boot.run.profiles=local-demo "-Dspring-boot.run.arguments=--seed-demo"` or `java -jar target/trusttrace-backend-0.1.0-SNAPSHOT.jar --spring.profiles.active=local-demo --seed-demo`. The profile explicitly enables the demo identity adapter and binds HTTP to `127.0.0.1`. `powershell -ExecutionPolicy Bypass -File .\demo.ps1` creates a production restart request and prints the resulting approval decision. The API is available on port 8080.
+
+The demo identity adapter has a server-side allowlist for `demo-operator`, `demo-reviewer`, `demo-reviewer-2`, and `demo-other-tenant`. Unknown values return 403. A request body `tenantId` and production `X-Demo-Identity` header never determine authorization. Production requests without valid Bearer authentication return 401.
+
+Core endpoints follow `docs/architecture/api-contract.yaml`. All write requests require an `Idempotency-Key` header of 8 to 200 characters. Liveness and readiness are `GET /api/v1/health/live` and `GET /api/v1/health/ready`. Error responses use `application/problem+json`.
+
+Domain records use server-generated internal UUID primary keys and a database unique constraint on `(tenant_id, kind, external_id)`. A versioned `domain_records_v2` and `idempotency_records_v2` schema avoids merging legacy records with caller-controlled primary keys. Startup migrates compatible legacy rows into the new schema and retains their existing external identifiers. Tenant-qualified repository queries are used for all API access. Production deployments still need PostgreSQL row-level security, operational backup/retention controls, and a production tool adapter. Production tool execution remains `NOT_CONFIGURED` until an adapter is installed. Local approval may require two distinct reviewers for production restarts, and the demo executor only reports `SIMULATED` without calling a downstream system.

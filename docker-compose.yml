@@ -1,0 +1,59 @@
+name: trusttrace
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-trusttrace}
+      POSTGRES_USER: ${POSTGRES_USER:-trusttrace}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-trusttrace-local}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - trusttrace-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  backend:
+    profiles: ["apps"]
+    image: maven:3.9-eclipse-temurin-21
+    working_dir: /workspace
+    command: ["mvn", "-q", "-f", "backend/pom.xml", "spring-boot:run"]
+    volumes:
+      - .:/workspace
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-local-demo}
+      SERVER_PORT: 8080
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-trusttrace}
+      DB_USER: ${POSTGRES_USER:-trusttrace}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-trusttrace-local}
+      TRUSTTRACE_DEMO_TENANT_ID: ${TRUSTTRACE_DEMO_TENANT_ID:-7f8e5b9a-7f25-4b9b-98f5-9e083d1c1a01}
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    profiles: ["apps"]
+    image: node:22-alpine
+    working_dir: /workspace/frontend
+    command: ["sh", "-c", "npm install && npm run dev -- --host 0.0.0.0"]
+    volumes:
+      - .:/workspace
+    environment:
+      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8080}
+    ports:
+      - "${FRONTEND_PORT:-5173}:5173"
+    depends_on:
+      backend:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  trusttrace-postgres:

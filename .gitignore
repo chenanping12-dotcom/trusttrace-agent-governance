@@ -1,0 +1,31 @@
+# Java / Maven
+backend/target/
+**/target/
+
+# Node / Vite
+frontend/node_modules/
+frontend/dist/
+**/node_modules/
+**/dist/
+*.tsbuildinfo
+
+# Local databases and runtime data
+data/
+**/data/
+backend/*-data/
+backend/validation-data*/
+*.mv.db
+*.trace.db
+*.lock.db
+
+# Local environment overrides
+.env
+.env.*
+!.env.example
+
+# IDE and OS files
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
